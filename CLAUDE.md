@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-COOLFIT AI Try-On Studio: a Vite + React 18 + TypeScript + Tailwind CSS v4 single-page app. The user uploads two images; the app POSTs them to an n8n Cloud webhook and shows the binary image the webhook returns. There is no backend: the browser calls n8n directly. The full product and UI spec (in Vietnamese) is `claude_code_spec.md`, and `Web-CoolMate-Example.png` is the visual reference. UI text is in Vietnamese.
+COOLFIT AI Try-On Studio: a Vite + React 18 + TypeScript + Tailwind CSS v4 single-page app. The user uploads two images; the app POSTs them to an n8n Cloud webhook and shows the binary image the webhook returns. There is no backend: the browser calls n8n directly. The full product and UI spec (in Vietnamese) is `claude_code_spec.md`, and `Web-CoolMate-Example.png` is the visual reference. UI text is in Vietnamese. `README.md` is the user-facing setup guide (in Vietnamese). It documents the env variable, the n8n workflow requirements (binary response, CORS, 120 s) and the security behaviour. Update it when any of those change.
 
 ## Commands
 
@@ -14,7 +14,9 @@ COOLFIT AI Try-On Studio: a Vite + React 18 + TypeScript + Tailwind CSS v4 singl
 
 A production build also gets a Content-Security-Policy `<meta>`, injected by the `cspPlugin` in `vite.config.ts` (build only). Its `connect-src` allows only the webhook URL's origin. Any new external origin (fonts, APIs, images) must be added there or it will be blocked in the build, while still working in dev.
 
-`tsconfig.app.json` sets `strict`, `noUnusedLocals` and `noUnusedParameters`, so an unused import fails the build.
+`tsconfig.app.json` sets `strict`, `noUnusedLocals` and `noUnusedParameters`, so an unused import fails the build. `tsconfig.node.json` (which covers `vite.config.ts`) has neither DOM nor Node types, so globals like `URL` and `process` don't type-check there.
+
+Git commits in PowerShell: a here-string passed through `git commit -F -` doesn't work. Write the message to a temp file and use `git commit -F <file>`.
 
 ## Webhook contract (do not break)
 
