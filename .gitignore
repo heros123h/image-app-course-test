@@ -1,0 +1,9 @@
+node_modules
+dist
+*.local
+.vite
+
+# Environment files (keep the example)
+.env
+.env.*
+!.env.example
