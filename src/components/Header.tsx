@@ -1,4 +1,4 @@
-import { Images, RotateCcw, ZoomIn } from 'lucide-react';
+import { Images, LogOut, RotateCcw, ZoomIn } from 'lucide-react';
 
 interface HeaderProps {
   historyCount: number;
@@ -7,6 +7,8 @@ interface HeaderProps {
   onReset: () => void;
   onGoHistory: () => void;
   onGuide: () => void;
+  userName: string;
+  onSignOut: () => void | Promise<void>;
 }
 
 export function Logo() {
@@ -34,6 +36,8 @@ export default function Header({
   onReset,
   onGoHistory,
   onGuide,
+  userName,
+  onSignOut,
 }: HeaderProps) {
   const navItem =
     'relative flex h-full shrink-0 items-center px-3 lg:px-5 text-[13px] font-bold uppercase tracking-wide whitespace-nowrap';
@@ -81,6 +85,21 @@ export default function Header({
             <span className="absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-black px-1 text-[10px] font-bold text-white">
               {historyCount}
             </span>
+          </button>
+          <span
+            className="ml-2 hidden max-w-[160px] truncate text-[13px] font-semibold text-black lg:inline"
+            title={userName}
+          >
+            Xin chào, {userName}
+          </span>
+          <button
+            type="button"
+            className={iconBtn}
+            onClick={() => void onSignOut()}
+            title={`Đăng xuất (${userName})`}
+            aria-label="Đăng xuất"
+          >
+            <LogOut size={20} strokeWidth={1.75} />
           </button>
         </div>
       </div>

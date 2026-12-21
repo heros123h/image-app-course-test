@@ -7,3 +7,6 @@ dist
 .env
 .env.*
 !.env.example
+
+#MCP Server
+.mcp.json

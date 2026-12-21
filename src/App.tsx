@@ -40,7 +40,12 @@ function revokeHistoryItem(item: GenerationHistoryItem) {
   URL.revokeObjectURL(item.input2Url);
 }
 
-export default function App() {
+interface AppProps {
+  userName: string;
+  onSignOut: () => void | Promise<void>;
+}
+
+export default function App({ userName, onSignOut }: AppProps) {
   const [images, setImages] = useState<Images>(EMPTY_IMAGES);
   const [processing, setProcessing] = useState<Record<ImageSlot, boolean>>({ image1: false, image2: false });
   const [status, setStatus] = useState<StudioStatus>('idle');
@@ -339,6 +344,8 @@ export default function App() {
         onReset={resetSession}
         onGoHistory={scrollToHistory}
         onGuide={openGuide}
+        userName={userName}
+        onSignOut={onSignOut}
       />
 
       <main id="studio" ref={studioRef} className="mx-auto max-w-[1440px] scroll-mt-28 px-4 pb-20 md:px-6">

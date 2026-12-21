@@ -6,6 +6,7 @@ Không cần backend riêng: trình duyệt gọi thẳng tới webhook n8n.
 
 ## Tính năng
 
+- Đăng ký (họ tên, email, mật khẩu) và đăng nhập bằng **Supabase Auth**. Phải đăng nhập mới dùng được phòng thử đồ.
 - Tải ảnh bằng cách nhấn chọn, kéo thả hoặc dán (Ctrl+V); hỗ trợ JPEG, WebP, PNG.
 - Tự động tối ưu ảnh lớn (cạnh dài > 2048px hoặc > 10 MB) sang JPEG trước khi gửi (bật/tắt được).
 - Thẻ kết quả với 4 trạng thái: chờ, đang xử lý (đồng hồ đếm giây, nút Hủy), thành công, lỗi (nút Thử lại).
@@ -15,7 +16,7 @@ Không cần backend riêng: trình duyệt gọi thẳng tới webhook n8n.
 
 ## Công nghệ
 
-Vite · React 18 · TypeScript · Tailwind CSS v4 · lucide-react · font Be Vietnam Pro.
+Vite · React 18 · TypeScript · Tailwind CSS v4 · Supabase Auth (`@supabase/supabase-js`) · lucide-react · font Be Vietnam Pro.
 
 ## Cài đặt và chạy
 
@@ -24,7 +25,7 @@ Yêu cầu Node.js 18, 20 hoặc ≥ 22.
 ```bash
 npm install
 cp .env.example .env    # PowerShell: Copy-Item .env.example .env
-# Mở .env và điền URL webhook n8n của bạn
+# Mở .env và điền URL webhook n8n và thông tin Supabase
 npm run dev             # http://localhost:5173
 ```
 
@@ -41,10 +42,27 @@ Dự án chưa có bộ test hay linter; `npm run build` là bước kiểm tra 
 | Biến | Bắt buộc | Mô tả |
 | --- | --- | --- |
 | `VITE_N8N_WEBHOOK_URL` | Có | URL Production của node Webhook trong n8n. Phải dùng `https://` (riêng `localhost` được dùng `http://`). |
+| `VITE_SUPABASE_URL` | Có | Project URL của Supabase, dạng `https://<project-ref>.supabase.co`. |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Có | Publishable key (`sb_publishable_...`) trong Supabase → Project Settings → API Keys. **Không** dùng secret / `service_role` key. |
 
 File `.env` không được đưa vào git. Nếu thiếu hoặc URL không hợp lệ, ứng dụng hiện cảnh báo đỏ và khóa nút tạo ảnh. Sau khi sửa `.env`, khởi động lại `npm run dev` nếu thay đổi chưa được nhận.
 
 > **Lưu ý:** biến `VITE_*` được nhúng vào file JavaScript khi build, nên người dùng vẫn đọc được URL webhook trên trang đã deploy. `.env` chỉ giữ URL ngoài mã nguồn và git, **không** biến nó thành bí mật. Muốn giấu URL hoàn toàn thì cần đặt một proxy phía server giữa trình duyệt và n8n.
+
+## Đăng nhập (Supabase Auth)
+
+- Người dùng đăng ký bằng họ tên, email và mật khẩu (ít nhất 8 ký tự). Họ tên được lưu trong `user_metadata.name` và trong bảng `public.profiles`.
+- Bảng `public.profiles` (`id`, `name`, `email`, `created_at`) được tạo tự động bởi trigger `on_auth_user_created` mỗi khi có tài khoản mới. RLS đang bật: mỗi người chỉ đọc và sửa được hồ sơ của mình.
+- Phiên đăng nhập được lưu trong `localStorage` và tự gia hạn.
+
+Cấu hình cần làm trong **Supabase Dashboard**:
+
+1. **Authentication → Sign In / Providers → Email**: tắt **Confirm email** để đăng ký xong là vào app ngay. Nếu bật, người dùng phải bấm link trong email trước khi đăng nhập; khi đó nên cấu hình SMTP riêng vì SMTP mặc định của Supabase giới hạn rất ít email mỗi giờ.
+2. **Authentication → URL Configuration**: đặt **Site URL** là domain Vercel của bạn (ví dụ `https://ten-app.vercel.app`).
+
+### Deploy lên Vercel
+
+`.env` không được push lên git, nên phải khai báo cả 3 biến (`VITE_N8N_WEBHOOK_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`) trong **Vercel → Project → Settings → Environment Variables**, rồi **Redeploy**. Biến `VITE_*` được đọc lúc build, nên đổi biến mà không build lại thì không có tác dụng. Thêm domain Vercel vào **Allowed Origins** của webhook n8n.
 
 ## Yêu cầu với workflow n8n
 
@@ -68,7 +86,8 @@ Workflow cần:
 - Từ chối ảnh giải nén quá lớn (> 80 megapixel); tên file được làm sạch trước khi gửi.
 - Request tới webhook không gửi cookie, không gửi Referer và không đi theo chuyển hướng.
 - Thông báo lỗi từ n8n được làm sạch và cắt ngắn trước khi hiển thị.
-- Bản build có Content-Security-Policy, chỉ cho phép kết nối tới domain của webhook. Khi thêm dịch vụ bên ngoài mới (font, API, ảnh), cần khai báo trong `vite.config.ts`.
+- Việc bắt đăng nhập chỉ chặn ở **giao diện**: URL webhook vẫn nằm trong bundle nên ai biết URL vẫn gọi thẳng được n8n. Muốn chặn thật, cần để n8n kiểm tra access token của Supabase hoặc chuyển lệnh gọi qua một Supabase Edge Function.
+- Bản build có Content-Security-Policy, chỉ cho phép kết nối tới domain của webhook và của Supabase. Khi thêm dịch vụ bên ngoài mới (font, API, ảnh), cần khai báo trong `vite.config.ts`.
 
 Khuyến nghị khi deploy:
 
@@ -80,11 +99,15 @@ Khuyến nghị khi deploy:
 
 ```text
 src/
+├── AuthGate.tsx            # Chưa đăng nhập → AuthPage, đã đăng nhập → App
 ├── App.tsx                 # Toàn bộ state và bố cục trang
+├── hooks/useAuth.ts        # Theo dõi phiên đăng nhập Supabase
+├── services/supabaseClient.ts # Khởi tạo Supabase client, kiểm tra cấu hình
+├── services/authService.ts # Đăng ký, đăng nhập, đăng xuất, thông báo lỗi tiếng Việt
 ├── services/n8nService.ts  # Gửi FormData tới webhook, xử lý ảnh nhị phân trả về
 ├── utils/imageHelpers.ts   # Kiểm tra, tối ưu, nhận diện định dạng và tải ảnh
 ├── types/studio.ts         # Kiểu dữ liệu và nhãn hiển thị
-├── components/             # TopBar, Header, FilterSidebar, các thẻ ảnh, lịch sử, lightbox
+├── components/             # AuthPage, TopBar, Header, FilterSidebar, các thẻ ảnh, lịch sử, lightbox
 └── index.css               # Tailwind và design tokens (@theme)
 ```
 
