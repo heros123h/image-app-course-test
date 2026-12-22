@@ -19,6 +19,8 @@ export interface UploadedImage {
   height: number;
   optimized: boolean;
   previewUrl: string;
+  /** Set when the image came from the built-in accessory catalog. */
+  presetId?: string;
 }
 
 export interface GenerationResult {

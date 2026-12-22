@@ -7,6 +7,8 @@ import ImageUploadCard from './components/ImageUploadCard';
 import ResultCard from './components/ResultCard';
 import SessionHistoryGrid from './components/SessionHistoryGrid';
 import LightboxModal from './components/LightboxModal';
+import AccessoryPicker from './components/AccessoryPicker';
+import { ACCESSORIES, type Accessory } from './data/accessories';
 import { getWebhookConfigError, sendImagesToWebhook } from './services/n8nService';
 
 const WEBHOOK_CONFIG_ERROR = getWebhookConfigError();
@@ -54,6 +56,7 @@ export default function App({ userName, onSignOut }: AppProps) {
   const [resultId, setResultId] = useState<string | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  const [loadingAccessory, setLoadingAccessory] = useState<string | null>(null);
 
   const [pairMode, setPairMode] = useState<PairMode>('tryon');
   const [fitMode, setFitMode] = useState<FitMode>('cover');
@@ -120,7 +123,7 @@ export default function App({ userName, onSignOut }: AppProps) {
   }, []);
 
   const handleFile = useCallback(
-    async (slot: ImageSlot, file: File) => {
+    async (slot: ImageSlot, file: File, presetId?: string) => {
       const validation = validateImageFile(file, autoOptimize);
       if (validation) {
         setNotice(validation);
@@ -140,6 +143,7 @@ export default function App({ userName, onSignOut }: AppProps) {
           height: normalized.height,
           optimized: normalized.optimized,
           previewUrl,
+          presetId,
         });
       } catch (err) {
         setNotice(err instanceof Error ? err.message : 'Không thể đọc ảnh.');
@@ -149,6 +153,23 @@ export default function App({ userName, onSignOut }: AppProps) {
     },
     [autoOptimize, setSlot]
   );
+
+  // Built-in accessory → image2 (goes through the same validation/normalization as an upload).
+  const pickAccessory = async (item: Accessory) => {
+    if (status === 'loading' || loadingAccessory) return;
+    if (imagesRef.current.image2?.presetId === item.id) return;
+    setLoadingAccessory(item.id);
+    try {
+      const res = await fetch(item.url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      await handleFile('image2', new File([blob], item.filename, { type: blob.type }), item.id);
+    } catch {
+      setNotice(`Không tải được phụ kiện "${item.label}". Vui lòng thử lại.`);
+    } finally {
+      setLoadingAccessory(null);
+    }
+  };
 
   // Global Ctrl+V → first empty slot (cards handle focused paste themselves).
   useEffect(() => {
@@ -471,6 +492,15 @@ export default function App({ userName, onSignOut }: AppProps) {
                 />
               </div>
             </div>
+
+            <AccessoryPicker
+              items={ACCESSORIES}
+              selectedId={images.image2?.presetId ?? null}
+              loadingId={loadingAccessory}
+              disabled={isLoading || processing.image2 || loadingAccessory !== null}
+              targetLabel={labels.field2}
+              onPick={(item) => void pickAccessory(item)}
+            />
 
             {/* Action bar */}
             <div className="mt-10 flex flex-col items-stretch justify-center gap-3 rounded-[14px] bg-surface-soft/70 px-4 py-6 sm:flex-row sm:items-center sm:flex-wrap">

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-COOLFIT AI Try-On Studio: a Vite + React 18 + TypeScript + Tailwind CSS v4 single-page app. Users must sign up / log in with Supabase Auth first. The user uploads two images; the app POSTs them to an n8n Cloud webhook and shows the binary image the webhook returns. There is no backend of our own: the browser calls n8n and Supabase directly. The app is deployed on Vercel. The full product and UI spec (in Vietnamese) is `claude_code_spec.md`, and `Web-CoolMate-Example.png` is the visual reference. UI text is in Vietnamese. `README.md` is the user-facing setup guide (in Vietnamese). It documents the env variables, the Supabase/Vercel setup, the n8n workflow requirements (binary response, CORS, 120 s) and the security behaviour. Update it when any of those change.
+COOLFIT AI Try-On Studio: a Vite + React 18 + TypeScript + Tailwind CSS v4 single-page app. Users must sign up / log in with Supabase Auth first. The user uploads two images (image2 can also be picked from a built-in accessory catalog); the app POSTs them to an n8n Cloud webhook and shows the binary image the webhook returns. There is no backend of our own: the browser calls n8n and Supabase directly. The app is deployed on Vercel. The full product and UI spec (in Vietnamese) is `claude_code_spec.md`, and `Web-CoolMate-Example.png` is the visual reference. UI text is in Vietnamese. `README.md` is the user-facing setup guide (in Vietnamese). It documents the env variables, the Supabase/Vercel setup, the n8n workflow requirements (binary response, CORS, 120 s) and the security behaviour. Update it when any of those change.
 
 ## Commands
 
@@ -38,6 +38,13 @@ The contract lives in `src/services/n8nService.ts`. The spec's §3 calls it crit
 - Database: `public.profiles` (`id` → `auth.users` on delete cascade, `name`, `email`, `created_at`), RLS on, select/update own row only, no client insert/delete. It is filled by the `security definer` trigger `on_auth_user_created` → `public.handle_new_user()`, which falls back to the email prefix if the name is empty so sign-up never fails on it.
 - "Confirm email" is turned off in the Supabase dashboard (product decision). The login gate is UI-only: the n8n webhook does not check a Supabase token.
 
+## Deployment (Vercel)
+
+- Vercel builds from GitHub `main`. `.env` is not in git, so all three `VITE_*` variables must be set in Vercel → Settings → Environment Variables (Production, plus Preview if used).
+- `VITE_*` values and the CSP are baked in at build time. After adding or changing a variable, you must **Redeploy** without the build cache. Otherwise the deployed app keeps showing "Chưa cấu hình Supabase…" / "Chưa cấu hình webhook…", and its CSP lacks the new origins.
+- Accessory images in `pics/` are bundled at build time, so `pics/` must be committed or the deployed picker is missing them.
+- The README has a troubleshooting table (`Xử lý lỗi thường gặp`). Keep it in step when you add or change user-facing config errors.
+
 ## Architecture
 
 - **`App.tsx` owns all state**: the two input slots, the status machine (`idle | loading | success | error`), the session history, the sidebar options and the lightbox. Components are presentational and receive callbacks.
@@ -47,6 +54,8 @@ The contract lives in `src/services/n8nService.ts`. The spec's §3 calls it crit
   - Each history item creates its *own* URLs for its input thumbnails (`input1Url`/`input2Url`) alongside its result `objectUrl`. This lets history outlive later changes to the inputs. `revokeHistoryItem` frees all three when history is cleared or the app unmounts.
   - The app keeps `imagesRef` and `historyRef` mirrors of state so cleanup and async handlers can see current values. When you update state imperatively, update the matching ref too.
 - **Image intake** goes through `validateImageFile` → `normalizeImage` (in `src/utils/imageHelpers.ts`). `validateImageFile` is only a quick check on the browser-reported type and size. `normalizeImage` does the real check: it sniffs the magic bytes (the browser's `file.type` comes from the file extension) and rejects bitmaps over 80 MP. When the "auto-optimize" option is on, an image is re-encoded through a canvas to JPEG 0.92 at most 2048 px on the long edge if it is larger than that, over 10 MB, or not JPEG/WebP/PNG. Otherwise the original `File` is sent unchanged.
+- **Accessory presets:** `src/data/accessories.ts` bundles every image in `pics/` via `import.meta.glob` (labels in `ACCESSORY_LABELS`, filename fallback). `AccessoryPicker` shows them under the cards; `pickAccessory` in `App` fetches the asset, wraps it in a `File` and sends it through `handleFile('image2', …)`, so presets get the same validation/normalization as uploads. `UploadedImage.presetId` marks which preset is in a slot. `vite.config.ts` disables asset inlining for `pics/`, because a `data:` URL would be blocked by `connect-src`.
+  - To add an accessory: put the image in `pics/` and add its label to `ACCESSORY_LABELS` (key = filename without extension). Update the accessory table in the README's `Phụ kiện có sẵn` section too.
 - **Paste handling has two layers:**
   - A card that has focus handles the paste itself and calls `preventDefault()`.
   - A global `window` paste listener in `App` skips any event where `defaultPrevented` is set. Otherwise it fills the first empty slot.

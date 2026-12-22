@@ -49,6 +49,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss(), cspPlugin(env.VITE_N8N_WEBHOOK_URL, env.VITE_SUPABASE_URL)],
     build: {
       sourcemap: false,
+      // Accessory images in pics/ are fetch()ed at runtime; a data: URL would be blocked by connect-src.
+      assetsInlineLimit: (filePath: string) => (filePath.replace(/\\/g, '/').includes('/pics/') ? false : undefined),
     },
   };
 });

@@ -4,10 +4,13 @@
 
 Không cần backend riêng: trình duyệt gọi thẳng tới webhook n8n.
 
+Ngoài ảnh tự tải lên, người dùng có thể chọn nhanh một **phụ kiện có sẵn** (mũ, kính, khẩu trang…) làm `image2`.
+
 ## Tính năng
 
 - Đăng ký (họ tên, email, mật khẩu) và đăng nhập bằng **Supabase Auth**. Phải đăng nhập mới dùng được phòng thử đồ.
 - Tải ảnh bằng cách nhấn chọn, kéo thả hoặc dán (Ctrl+V); hỗ trợ JPEG, WebP, PNG.
+- **Phụ kiện có sẵn**: chọn nhanh mũ, kính, khẩu trang… làm `image2` chỉ với một cú nhấp. Ảnh lấy từ thư mục `pics/` (JPEG/PNG/WebP); thêm ảnh mới vào đó rồi build lại là có. Tên hiển thị tiếng Việt đặt trong `src/data/accessories.ts`.
 - Tự động tối ưu ảnh lớn (cạnh dài > 2048px hoặc > 10 MB) sang JPEG trước khi gửi (bật/tắt được).
 - Thẻ kết quả với 4 trạng thái: chờ, đang xử lý (đồng hồ đếm giây, nút Hủy), thành công, lỗi (nút Thử lại).
 - Xem phóng to (lightbox) để so sánh `image1`, `image2` và ảnh kết quả; tải ảnh về máy với đúng đuôi `.jpg` / `.webp` / `.png`.
@@ -62,7 +65,47 @@ Cấu hình cần làm trong **Supabase Dashboard**:
 
 ### Deploy lên Vercel
 
-`.env` không được push lên git, nên phải khai báo cả 3 biến (`VITE_N8N_WEBHOOK_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`) trong **Vercel → Project → Settings → Environment Variables**, rồi **Redeploy**. Biến `VITE_*` được đọc lúc build, nên đổi biến mà không build lại thì không có tác dụng. Thêm domain Vercel vào **Allowed Origins** của webhook n8n.
+`.env` không được push lên git, nên Vercel không có file này. Các bước deploy:
+
+1. Vào **Vercel → Project → Settings → Environment Variables** và thêm cả 3 biến: `VITE_N8N_WEBHOOK_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`.
+   - Tên phải đúng chính xác, kể cả tiền tố `VITE_`.
+   - Value không có dấu nháy hay khoảng trắng thừa.
+   - Chọn môi trường **Production**, thêm **Preview** nếu bạn dùng bản preview.
+2. Vào **Deployments**, bấm **⋯** ở bản mới nhất rồi chọn **Redeploy**. Bỏ chọn *Use existing Build Cache*.
+   - Biến `VITE_*` được nhúng vào JavaScript **lúc build**. Chỉ thêm hoặc đổi biến mà không build lại thì không có tác dụng.
+   - CSP cũng được tạo lúc build, nên nếu build khi chưa có biến thì CSP sẽ chặn kết nối tới Supabase và n8n.
+3. Thêm domain Vercel vào **Site URL** của Supabase và vào **Allowed Origins** của webhook n8n.
+
+### Xử lý lỗi thường gặp
+
+| Thông báo | Nguyên nhân và cách sửa |
+| --- | --- |
+| "Chưa cấu hình Supabase…" | Bản build không có `VITE_SUPABASE_URL` hoặc `VITE_SUPABASE_PUBLISHABLE_KEY`.<br>Local: kiểm tra `.env` rồi khởi động lại `npm run dev`.<br>Vercel: thêm biến theo bước 1, rồi **Redeploy** (bước 2). Nếu vẫn lỗi, kiểm tra lại tên biến và môi trường (Production/Preview). |
+| "Chưa cấu hình webhook…" | Tương tự, nhưng với `VITE_N8N_WEBHOOK_URL`. |
+| "Không kết nối được máy chủ…" khi đăng nhập | Kiểm tra mạng và `VITE_SUPABASE_URL`. Nếu dự án Supabase gói Free bị tạm dừng (pause) do không dùng, vào Dashboard để khôi phục. |
+| "Không tải được phụ kiện…" | Ảnh phụ kiện không tải được từ chính trang web. Tải lại trang (thường gặp ngay sau khi deploy bản mới). Nếu bản deploy thiếu phụ kiện, kiểm tra thư mục `pics/` đã được commit chưa. |
+| Đăng ký xong nhưng không vào được app | **Confirm email** đang bật trong Supabase. Tắt nó, hoặc bấm link xác nhận trong email. |
+
+## Phụ kiện có sẵn
+
+Phần **"Phụ kiện có sẵn"** nằm ngay dưới 3 thẻ ảnh. Nhấp vào một phụ kiện thì ảnh đó được nạp vào ô `image2`. Ảnh phụ kiện cũng được kiểm tra định dạng và tối ưu giống ảnh tải lên, rồi gửi tới webhook như bình thường.
+
+Hiện có sẵn:
+
+| File trong `pics/` | Tên hiển thị |
+| --- | --- |
+| `hat.jpg` | Mũ fedora cói |
+| `hat-2.jpg` | Mũ lưỡi trai xanh |
+| `khau-trang.png` | Khẩu trang đen |
+| `sunglasses.png` | Kính râm thể thao |
+
+Thêm phụ kiện mới:
+
+1. Chép ảnh JPEG, PNG hoặc WebP vào thư mục `pics/`. Nên dùng ảnh nền trơn, phụ kiện nằm giữa khung.
+2. (Tùy chọn) Đặt tên tiếng Việt trong `ACCESSORY_LABELS` ở `src/data/accessories.ts`. Khóa là tên file không có đuôi, ví dụ `'hat-2': 'Mũ lưỡi trai xanh'`. Nếu không đặt, app hiển thị tên file.
+3. Chạy lại `npm run dev` hoặc build lại. Ảnh được đóng gói vào bản build, nên phải **commit cả thư mục `pics/`** thì bản deploy trên Vercel mới có phụ kiện đó.
+
+Muốn bỏ một phụ kiện thì xóa file khỏi `pics/` (và xóa dòng tên tương ứng nếu có).
 
 ## Yêu cầu với workflow n8n
 
@@ -98,6 +141,7 @@ Khuyến nghị khi deploy:
 ## Cấu trúc thư mục
 
 ```text
+pics/                       # Ảnh phụ kiện có sẵn (được đóng gói vào bản build)
 src/
 ├── AuthGate.tsx            # Chưa đăng nhập → AuthPage, đã đăng nhập → App
 ├── App.tsx                 # Toàn bộ state và bố cục trang
@@ -106,6 +150,7 @@ src/
 ├── services/authService.ts # Đăng ký, đăng nhập, đăng xuất, thông báo lỗi tiếng Việt
 ├── services/n8nService.ts  # Gửi FormData tới webhook, xử lý ảnh nhị phân trả về
 ├── utils/imageHelpers.ts   # Kiểm tra, tối ưu, nhận diện định dạng và tải ảnh
+├── data/accessories.ts     # Danh mục phụ kiện có sẵn (đọc ảnh từ pics/)
 ├── types/studio.ts         # Kiểu dữ liệu và nhãn hiển thị
 ├── components/             # AuthPage, TopBar, Header, FilterSidebar, các thẻ ảnh, lịch sử, lightbox
 └── index.css               # Tailwind và design tokens (@theme)
